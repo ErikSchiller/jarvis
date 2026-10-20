@@ -1,6 +1,6 @@
 # DIG 123 · D2 — Product Vision Board
 
-**Team:** ________ **Date:** 2026-10-04
+**Team:** ________ **Date:** ______
 **Today's goal:** Product Vision v1 and an Agile fit check for Jarvis, on one page.
 
 <!--

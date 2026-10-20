@@ -18,7 +18,9 @@ The same product is graded by two courses, so the repo has two halves:
 | Folder | Course | What lives there |
 |---|---|---|
 | [`docs/agile/`](docs/agile/) | DIG 123 | The plan: vision, users, increments, sprints, bricks D1–D11, learning logs |
+| [`docs/01-…`, `docs/03-…`](docs/) | CS 330 | One file per brick (Lab 01, Lab 03, …), graded by git tag (`block3`, …) |
 | [`docs/software-engineering/`](docs/software-engineering/) | CS 330 | Requirements, architecture, design decisions, testing |
+| [`tools/`](tools/) | CS 330 | Helper scripts (e.g. the COCOMO calculator for Brick 3) |
 | [`src/jarvis/`](src/jarvis/) | CS 330 | The code |
 | [`tests/`](tests/) | CS 330 | Automated tests |
 
@@ -48,14 +50,15 @@ Try:
 > exit
 ```
 
-## Status
+## Labs
 
-| Sprint | Dates | Goal | Status |
-|---|---|---|---|
-| Sprint 0 | Sep 21 → Oct 11 | Team, vision, roles (D1–D3) | ✅ |
-| Sprint 1 | Oct 12 → … | Increment 1 | 🔄 |
+| Lab | Course | Brick | File | Status |
+|---|---|---|---|---|
+| Lab 01 | DIG 123 | D2 · Product Vision Board | [`docs/agile/D2-product-vision-board.md`](docs/agile/D2-product-vision-board.md) | ☐ |
+| Lab 01 | CS 330 | Brick 1 · Charter & Vision | [`docs/01-charter-vision.md`](docs/01-charter-vision.md) | ☐ |
+| Lab 03 | CS 330 | Brick 3 · Process, Life Cycle & Estimate | [`docs/03-process.md`](docs/03-process.md) | ☐ |
 
-Full history in [`CHANGELOG.md`](CHANGELOG.md) and [`docs/agile/sprint-log.md`](docs/agile/sprint-log.md).
+Final delivery of the whole project: December 2026.
 
 ## Team
 

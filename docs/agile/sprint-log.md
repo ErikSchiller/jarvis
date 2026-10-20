@@ -4,7 +4,7 @@ One entry per sprint. Written at the Sprint Review + Retrospective, never later.
 
 ---
 
-## Sprint 0 · Sep 21 → Oct 11
+## Sprint 0
 
 **Goal:** Team, vision, roles.
 **Done:** D1 · D2 · D3 · repo and board set up.
@@ -13,7 +13,7 @@ One entry per sprint. Written at the Sprint Review + Retrospective, never later.
 
 ---
 
-## Sprint 1 · Oct 12 → …
+## Sprint 1
 
 **Goal:** …
 **Planned (from backlog):** …
