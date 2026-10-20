@@ -59,7 +59,7 @@ JARVIS_USER_NAME=Erik
 python -m jarvis
 ```
 
-You'll see `Jarvis is running → http://127.0.0.1:8000`. Open that address in your browser. To stop Jarvis, press `Ctrl + C` in the terminal.
+You'll see `Jarvis is running at http://127.0.0.1:8000`. Open that address in your browser. To stop Jarvis, press `Ctrl + C` in the terminal.
 
 The first time you click on the page, your browser asks whether Jarvis may show notifications — say **Allow**, otherwise reminders only appear inside the chat.
 
