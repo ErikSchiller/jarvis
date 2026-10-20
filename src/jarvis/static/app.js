@@ -8,7 +8,7 @@ let activeTab = null;
 const SUGGESTIONS = {
   core: ["What can you do?"],
   tasks: ["Remind me to call the bank in 10 minutes", "What's on my list?"],
-  notes: ["Save a note: ideas for the D3 brick", "What notes do I have?"],
+  notes: ["Save a note: gift ideas for mum", "What notes do I have?"],
   memory: ["Remember that I prefer short answers", "What do you know about me?"],
 };
 
@@ -20,7 +20,7 @@ async function api(path, opts = {}) {
   return data;
 }
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const fmt = (iso) => iso ? new Date(iso).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+const fmt = (iso) => iso ? new Date(iso).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : "";
 
 function bubble(role, text, actions = []) {
   $("#empty")?.remove();
