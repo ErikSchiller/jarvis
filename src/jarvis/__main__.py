@@ -1,30 +1,18 @@
-"""Command-line interface: python -m jarvis"""
+"""Start Jarvis: python -m jarvis  →  open http://127.0.0.1:8000"""
 from __future__ import annotations
 
-from .core import Jarvis
-from .skills import HelpSkill, TaskSkill
+import uvicorn
 
-
-def build() -> Jarvis:
-    jarvis = Jarvis()
-    jarvis.register(HelpSkill(jarvis))
-    jarvis.register(TaskSkill())
-    return jarvis
+from .config import Settings
+from .server import create_app
 
 
 def main() -> None:
-    jarvis = build()
-    print("Jarvis is listening. Type 'help', or 'exit' to quit.")
-    while True:
-        try:
-            message = input("> ")
-        except (EOFError, KeyboardInterrupt):
-            print()
-            break
-        if message.strip().lower() in {"exit", "quit", "bye"}:
-            print("Bye.")
-            break
-        print(jarvis.respond(message))
+    settings = Settings.load()
+    if not settings.api_key:
+        print("⚠  ANTHROPIC_API_KEY is not set — copy .env.example to .env and add your key.")
+    print(f"Jarvis is running → http://{settings.host}:{settings.port}")
+    uvicorn.run(create_app(settings), host=settings.host, port=settings.port, log_level="warning")
 
 
 if __name__ == "__main__":

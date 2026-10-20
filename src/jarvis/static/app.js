@@ -1,0 +1,200 @@
+// Jarvis chat page. Plain JS, no build step.
+const $ = (s) => document.querySelector(s);
+const log = $("#log"), form = $("#form"), input = $("#input"), send = $("#send");
+const side = $("#side"), tabs = $("#tabs"), panel = $("#panel");
+let skills = [];
+let activeTab = null;
+
+const SUGGESTIONS = {
+  core: ["What can you do?"],
+  tasks: ["Remind me to call the bank in 10 minutes", "What's on my list?"],
+  notes: ["Save a note: ideas for the D3 brick", "What notes do I have?"],
+  memory: ["Remember that I prefer short answers", "What do you know about me?"],
+};
+
+// ---------- helpers ----------
+async function api(path, opts = {}) {
+  const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || res.statusText);
+  return data;
+}
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (iso) => iso ? new Date(iso).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+
+function bubble(role, text, actions = []) {
+  $("#empty")?.remove();
+  const el = document.createElement("div");
+  el.className = `msg ${role}`;
+  el.textContent = text;
+  if (actions.length) {
+    const row = document.createElement("div");
+    row.className = "actions";
+    actions.forEach((a) => {
+      const chip = document.createElement("span");
+      chip.className = "action";
+      chip.textContent = "⚙ " + a.tool.replaceAll("_", " ");
+      chip.title = a.result;
+      row.append(chip);
+    });
+    el.append(row);
+  }
+  log.append(el);
+  log.scrollTop = log.scrollHeight;
+  return el;
+}
+
+function setThinking(on) {
+  document.body.classList.toggle("thinking", on);
+  send.disabled = on;
+}
+
+// ---------- chat ----------
+async function sendMessage(text) {
+  bubble("user", text);
+  setThinking(true);
+  try {
+    const { reply, actions } = await api("/api/chat", { method: "POST", body: JSON.stringify({ message: text }) });
+    bubble("assistant", reply, actions);
+    if (actions.length) refreshPanel();
+  } catch (e) {
+    bubble("error", e.message);
+  } finally {
+    setThinking(false);
+    input.focus();
+  }
+}
+
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const text = input.value.trim();
+  if (!text || send.disabled) return;
+  input.value = "";
+  input.style.height = "auto";
+  sendMessage(text);
+});
+input.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
+});
+input.addEventListener("input", () => { input.style.height = "auto"; input.style.height = input.scrollHeight + "px"; });
+
+$("#clear").addEventListener("click", async () => {
+  if (!log.querySelector(".msg")) return;
+  await api("/api/history", { method: "DELETE" });
+  location.reload();
+});
+$("#toggle-side").addEventListener("click", () => side.classList.toggle("closed"));
+
+// ---------- side panel ----------
+const PANELS = {
+  tasks: {
+    label: "Tasks",
+    async render() {
+      const items = await api("/api/tasks");
+      if (!items.length) return `<p class="none">No tasks yet.</p>`;
+      return items.map((t) => `
+        <div class="item ${t.done ? "done" : ""}">
+          <input type="checkbox" data-toggle="${t.id}" ${t.done ? "checked" : ""} aria-label="Done">
+          <div class="body"><div class="text">${esc(t.text)}</div>
+            ${t.remind_at ? `<div class="meta">⏰ ${fmt(t.remind_at)}</div>` : ""}</div>
+          <button class="x" data-del="/api/tasks/${t.id}" title="Delete">×</button>
+        </div>`).join("");
+    },
+  },
+  notes: {
+    label: "Notes",
+    async render() {
+      const items = await api("/api/notes");
+      if (!items.length) return `<p class="none">No notes yet.</p>`;
+      return items.map((n) => `
+        <div class="item"><div class="body">
+          <div class="note-title">${esc(n.title)}</div>
+          <div class="meta">${esc(n.body).slice(0, 160)}</div></div>
+          <button class="x" data-del="/api/notes/${n.id}" title="Delete">×</button>
+        </div>`).join("");
+    },
+  },
+  memory: {
+    label: "Memory",
+    async render() {
+      const items = await api("/api/memories");
+      if (!items.length) return `<p class="none">Nothing remembered yet.</p>`;
+      return items.map((m) => `
+        <div class="item"><div class="body">${esc(m.fact)}</div>
+          <button class="x" data-del="/api/memories/${m.id}" title="Forget">×</button></div>`).join("");
+    },
+  },
+};
+
+async function refreshPanel() {
+  if (!activeTab) return;
+  try { panel.innerHTML = await PANELS[activeTab].render(); }
+  catch (e) { panel.innerHTML = `<p class="none">${esc(e.message)}</p>`; }
+}
+
+function buildTabs() {
+  const available = Object.keys(PANELS).filter((k) => skills.includes(k));
+  if (!available.length) return;
+  side.hidden = false;
+  if (window.innerWidth <= 820) side.classList.add("closed");
+  available.forEach((key, i) => {
+    const b = document.createElement("button");
+    b.textContent = PANELS[key].label;
+    b.onclick = () => { activeTab = key; [...tabs.children].forEach((c) => c.classList.toggle("on", c === b)); refreshPanel(); };
+    tabs.append(b);
+    if (i === 0) b.click();
+  });
+}
+
+panel.addEventListener("click", async (e) => {
+  const t = e.target;
+  if (t.dataset.del) { await api(t.dataset.del, { method: "DELETE" }); refreshPanel(); }
+});
+panel.addEventListener("change", async (e) => {
+  const t = e.target;
+  if (t.dataset.toggle) {
+    await api(`/api/tasks/${t.dataset.toggle}`, { method: "PATCH", body: JSON.stringify({ done: t.checked }) });
+    refreshPanel();
+  }
+});
+
+// ---------- reminders ----------
+async function checkReminders() {
+  try {
+    const due = await api("/api/reminders/due");
+    due.forEach((r) => {
+      bubble("reminder", `⏰ Reminder: ${r.text}`);
+      if ("Notification" in window && Notification.permission === "granted") new Notification("Jarvis", { body: r.text });
+    });
+    if (due.length) refreshPanel();
+  } catch { /* server restarting — try again next tick */ }
+}
+
+// ---------- start ----------
+(async function init() {
+  const health = await api("/api/health");
+  skills = health.skills || [];
+  const status = $("#status");
+  if (!health.has_key) { status.textContent = "No API key — see README"; status.classList.add("warn"); }
+  else status.textContent = health.model;
+
+  const chips = $("#chips");
+  ["core", ...skills].flatMap((k) => SUGGESTIONS[k] || []).slice(0, 5).forEach((s) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = s; b.onclick = () => sendMessage(s);
+    chips.append(b);
+  });
+
+  const history = await api("/api/history");
+  history.forEach((m) => bubble(m.role, m.text));
+
+  buildTabs();
+  if (skills.includes("tasks")) {
+    if ("Notification" in window && Notification.permission === "default") {
+      document.addEventListener("click", () => Notification.requestPermission(), { once: true });
+    }
+    checkReminders();
+    setInterval(checkReminders, 20000);
+  }
+  input.focus();
+})();
