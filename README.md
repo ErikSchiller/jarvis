@@ -22,14 +22,14 @@ The same product is graded by two courses, so the repo has two halves:
 | [`src/jarvis/`](src/jarvis/) | CS 330 | The code |
 | [`tests/`](tests/) | CS 330 | Automated tests |
 
-Work is tracked on the **GitHub Projects board** (To do / Doing / Done). Every brick and every feature is a card; every card links to the issue and the pull request that closed it.
+Work is tracked on the **[Jarvis board](https://github.com/users/ErikSchiller/projects/1)** (To do / Doing / Done). Every brick and every feature is a card; every card links to the issue and the pull request that closed it.
 
 ## Quick start
 
 Needs Python 3.11 or newer.
 
 ```bash
-git clone https://github.com/<your-user>/jarvis.git
+git clone https://github.com/ErikSchiller/jarvis.git
 cd jarvis
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
