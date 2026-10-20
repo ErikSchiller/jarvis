@@ -76,5 +76,10 @@ def create_app(settings: Settings | None = None, db: Storage | None = None, clie
         except Exception as exc:
             raise HTTPException(status_code=502, detail=f"Claude API error: {exc}") from exc
 
+    for skill in skills:
+        router = skill.router()
+        if router is not None:
+            app.include_router(router)
+
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     return app

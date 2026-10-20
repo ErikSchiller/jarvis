@@ -3,10 +3,11 @@ from __future__ import annotations
 
 from ..storage import Storage
 from .base import Skill
+from .tasks import TaskSkill
 
 
 def build_skills(db: Storage) -> list[Skill]:
-    return []
+    return [TaskSkill(db)]
 
 
 __all__ = ["Skill", "build_skills"]
