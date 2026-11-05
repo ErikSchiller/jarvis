@@ -1,8 +1,10 @@
 """Tasks & reminders skill."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+import calendar
+from datetime import datetime, timedelta, timezone, tzinfo
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
@@ -15,6 +17,35 @@ _WHEN = {
     "type": "string",
     "description": "Exact local date-time in ISO 8601, e.g. 2026-10-21T09:00:00. Work it out from the current time.",
 }
+
+
+def next_occurrence(at, repeat, after=None):
+    if repeat not in ("daily", "weekdays", "weekly", "monthly"):
+        raise ValueError(f"unknown repeat '{repeat}'")
+    if after is None:
+        after = at
+    if repeat == "monthly":
+        k = 1
+        while True:
+            m = at.month - 1 + k
+            y = at.year + m // 12
+            m = m % 12 + 1
+            d = min(at.day, calendar.monthrange(y, m)[1])
+            nxt = at.replace(year=y, month=m, day=d)
+            if nxt > after:
+                return nxt
+            k += 1
+    nxt = at
+    while nxt <= after:
+        if repeat == "daily":
+            nxt = nxt + timedelta(days=1)
+        elif repeat == "weekly":
+            nxt = nxt + timedelta(days=7)
+        else:
+            nxt = nxt + timedelta(days=1)
+            while nxt.weekday() >= 5:
+                nxt = nxt + timedelta(days=1)
+    return nxt
 
 
 class TaskPatch(BaseModel):
@@ -41,7 +72,12 @@ class TaskSkill(Skill):
             "('remind me to…', 'tomorrow at 9…').",
             "input_schema": {
                 "type": "object",
-                "properties": {"text": {"type": "string", "description": "Short task description."}, "remind_at": _WHEN},
+                "properties": {
+                    "text": {"type": "string", "description": "Short task description."},
+                    "remind_at": _WHEN,
+                    "repeat": {"type": "string", "enum": ["daily", "weekdays", "weekly", "monthly"],
+                               "description": "Repeat the reminder ('every day', 'every Monday', …). Needs remind_at."},
+                },
                 "required": ["text"],
             },
         },
@@ -73,6 +109,11 @@ class TaskSkill(Skill):
             },
         },
     ]
+
+    def __init__(self, db, tz: tzinfo = ZoneInfo("Europe/Madrid")) -> None:
+        super().__init__(db)
+        self.tz = tz
+        db.add_column("tasks", "repeat", "TEXT")
 
     # ---- helpers -----------------------------------------------------
     def _get(self, task_id: int) -> dict[str, Any]:
@@ -112,8 +153,14 @@ class TaskSkill(Skill):
             remind = self._to_utc(args.get("remind_at"), now)
             if remind and datetime.fromisoformat(remind) < now:
                 raise ValueError("that reminder time is in the past")
+            repeat = args.get("repeat") or None
+            if repeat and not remind:
+                raise ValueError("a repeating reminder needs a time")
+            if repeat:
+                next_occurrence(datetime.fromisoformat(remind), repeat)
             cur = self.db.execute(
-                "INSERT INTO tasks (text, remind_at, created_at) VALUES (?, ?, ?)", (text, remind, utcnow())
+                "INSERT INTO tasks (text, remind_at, repeat, created_at) VALUES (?, ?, ?, ?)",
+                (text, remind, repeat, utcnow()),
             )
             extra = f", reminder {self._local(remind, now)}" if remind else ""
             return f"Added task #{cur.lastrowid}: {text}{extra}"
@@ -125,6 +172,11 @@ class TaskSkill(Skill):
 
         if tool == "complete_task":
             t = self._get(args["task_id"])
+            if t["repeat"] and t["remind_at"]:
+                nxt = next_occurrence(datetime.fromisoformat(t["remind_at"]).astimezone(self.tz), t["repeat"], now)
+                nxt_utc = nxt.astimezone(timezone.utc).isoformat(timespec="seconds")
+                self.db.execute("UPDATE tasks SET remind_at = ?, reminded = 0 WHERE id = ?", (nxt_utc, t["id"]))
+                return f"Done for now: #{t['id']} {t['text']} — next {self._local(nxt_utc, now)}"
             self.db.execute("UPDATE tasks SET done = 1, done_at = ? WHERE id = ?", (utcnow(), t["id"]))
             return f"Done: #{t['id']} {t['text']}"
 
@@ -158,7 +210,12 @@ class TaskSkill(Skill):
             (now_utc,),
         )
         for r in rows:
-            self.db.execute("UPDATE tasks SET reminded = 1 WHERE id = ?", (r["id"],))
+            if r["repeat"]:
+                nxt = next_occurrence(datetime.fromisoformat(r["remind_at"]).astimezone(self.tz), r["repeat"], now)
+                nxt_utc = nxt.astimezone(timezone.utc).isoformat(timespec="seconds")
+                self.db.execute("UPDATE tasks SET remind_at = ?, reminded = 0 WHERE id = ?", (nxt_utc, r["id"]))
+            else:
+                self.db.execute("UPDATE tasks SET reminded = 1 WHERE id = ?", (r["id"],))
         return rows
 
     # ---- web ---------------------------------------------------------

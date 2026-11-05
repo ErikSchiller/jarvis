@@ -20,7 +20,7 @@ def make_embedder(settings: Settings | None):
 
 def build_skills(db: Storage, settings: Settings | None = None, embedder=None) -> list[Skill]:
     return [
-        TaskSkill(db),
+        TaskSkill(db, settings.timezone) if settings else TaskSkill(db),
         NoteSkill(db),
         MemorySkill(db),
         DocumentSkill(db, embedder if embedder is not None else make_embedder(settings)),
