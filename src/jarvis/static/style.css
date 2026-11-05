@@ -103,3 +103,4 @@ button { font: inherit; cursor: pointer; }
 .upload small { color: var(--muted); font-size: 12px; }
 .panel > .meta { font-size: 12px; color: var(--muted); text-align: center; margin: 2px 0 4px; }
 body.dropping .log { outline: 2px dashed var(--accent); outline-offset: -10px; }
+.msg.briefing { align-self: flex-start; background: var(--surface-2); border: 1px solid var(--line); border-left: 3px solid var(--ok); white-space: normal; }

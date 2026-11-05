@@ -98,3 +98,23 @@ def test_completing_a_repeating_task_moves_to_next_time(tasks):
 def test_repeat_without_time_rejected(tasks):
     with pytest.raises(ValueError, match="time"):
         tasks.run("add_task", {"text": "Gym", "repeat": "daily"}, at(2026, 11, 5))
+
+
+def test_completing_before_reminder_time_skips_that_occurrence(tasks):
+    """Regression test for DEF-02: done at 08:00 for an 18:00 routine → next is tomorrow 18:00, not today."""
+    tasks.run("add_task", {"text": "Gym", "remind_at": "2026-11-05T18:00:00", "repeat": "daily"}, at(2026, 11, 5, 7))
+    tasks.run("complete_task", {"task_id": 1}, at(2026, 11, 5, 8))
+    assert datetime.fromisoformat(tasks.open_tasks()[0]["remind_at"]) == at(2026, 11, 6, 18)
+
+
+def test_ticking_a_repeating_task_in_the_panel_keeps_it_open(settings, db):
+    from conftest import FakeClient
+    from fastapi.testclient import TestClient
+    from jarvis.server import create_app
+
+    c = TestClient(create_app(settings, db, client=FakeClient()))
+    TaskSkill(db, MAD).run("add_task", {"text": "Stretch", "remind_at": "2030-01-01T07:00:00", "repeat": "daily"},
+                           at(2026, 11, 5))
+    c.patch("/api/tasks/1", json={"done": True})
+    row = c.get("/api/tasks").json()[0]
+    assert row["done"] == 0 and row["remind_at"] == "2030-01-02T06:00:00+00:00"

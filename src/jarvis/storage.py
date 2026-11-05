@@ -15,6 +15,10 @@ CREATE TABLE IF NOT EXISTS messages (
     text       TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS state (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 """
 
 
@@ -57,6 +61,14 @@ class Storage:
     def query(self, sql: str, params: tuple | dict = ()) -> list[dict[str, Any]]:
         with self.lock:
             return [dict(r) for r in self.conn.execute(sql, params).fetchall()]
+
+    # small key/value state (e.g. the date the daily briefing was last shown) ----
+    def get_state(self, key: str) -> str | None:
+        rows = self.query("SELECT value FROM state WHERE key = ?", (key,))
+        return rows[0]["value"] if rows else None
+
+    def set_state(self, key: str, value: str) -> None:
+        self.execute("INSERT INTO state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", (key, value))
 
     # chat history -------------------------------------------------------
     def add_message(self, role: str, text: str) -> None:

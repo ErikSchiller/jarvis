@@ -117,9 +117,10 @@ class TaskSkill(Skill):
         },
     ]
 
-    def __init__(self, db: Storage, tz: tzinfo = ZoneInfo("Europe/Madrid")) -> None:
+    def __init__(self, db: Storage, tz: tzinfo = ZoneInfo("Europe/Madrid"), user_name: str = "") -> None:
         super().__init__(db)
         self.tz = tz
+        self.user_name = user_name
         db.add_column("tasks", "repeat", "TEXT")
 
     # ---- helpers -----------------------------------------------------
@@ -155,7 +156,9 @@ class TaskSkill(Skill):
     def _reschedule(self, task: dict[str, Any], now: datetime) -> str:
         """Move a repeating task to its next reminder time; returns the new time (UTC ISO)."""
         current = datetime.fromisoformat(task["remind_at"]).astimezone(self.tz)
-        nxt = next_occurrence(current, task["repeat"], now).astimezone(timezone.utc).isoformat(timespec="seconds")
+        # max(): ticking a routine *before* its time must skip that occurrence too (defect DEF-02)
+        nxt = next_occurrence(current, task["repeat"], max(now, current))
+        nxt = nxt.astimezone(timezone.utc).isoformat(timespec="seconds")
         self.db.execute("UPDATE tasks SET remind_at = ?, reminded = 0 WHERE id = ?", (nxt, task["id"]))
         return nxt
 
@@ -229,6 +232,38 @@ class TaskSkill(Skill):
                 self.db.execute("UPDATE tasks SET reminded = 1 WHERE id = ?", (r["id"],))
         return rows
 
+    # ---- daily briefing ----------------------------------------------
+    def briefing(self, now: datetime) -> str:
+        """A short plan for the day: reminders still to come today, overdue ones, and what else is open."""
+        now = now.astimezone(self.tz)
+        end_of_day = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+        today, overdue, other = [], [], 0
+        for t in self.open_tasks():
+            when = datetime.fromisoformat(t["remind_at"]).astimezone(self.tz) if t["remind_at"] else None
+            if when is None or when >= end_of_day:
+                other += 1
+            elif when >= now or t["repeat"]:
+                today.append((when, t))
+            else:
+                overdue.append((when, t))
+
+        part = "morning" if now.hour < 12 else "afternoon" if now.hour < 19 else "evening"
+        name = f", {self.user_name}" if self.user_name and self.user_name != "there" else ""
+        lines = [f"Good {part}{name}. Here's your {now:%A} {now.day} {now:%B}:"]  # %-d isn't portable to Windows
+        if today:
+            lines.append("**Today**")
+            for when, t in sorted(today, key=lambda x: x[0]):
+                rep = f" (repeats {t['repeat']})" if t["repeat"] else ""
+                lines.append(f"- {when:%H:%M} {t['text']}{rep}")
+        if overdue:
+            lines.append("**Overdue**")
+            lines += [f"- {t['text']} (was {when:%a %d %b %H:%M})" for when, t in sorted(overdue, key=lambda x: x[0])]
+        if other:
+            lines.append(f"Also on your list: {other} more task{'s' if other != 1 else ''} with no reminder today.")
+        if not (today or overdue or other):
+            lines.append("Nothing on your list today — a clean slate.")
+        return "\n".join(lines)
+
     # ---- web ---------------------------------------------------------
     def router(self) -> APIRouter:
         r = APIRouter(prefix="/api")
@@ -240,8 +275,12 @@ class TaskSkill(Skill):
 
         @r.patch("/tasks/{task_id}")
         def patch(task_id: int, body: TaskPatch) -> dict[str, bool]:
-            if not self.db.query("SELECT id FROM tasks WHERE id = ?", (task_id,)):
+            rows = self.db.query("SELECT * FROM tasks WHERE id = ?", (task_id,))
+            if not rows:
                 raise HTTPException(404)
+            if body.done and rows[0]["repeat"] and rows[0]["remind_at"]:   # ticking a routine = done for now
+                skill._reschedule(rows[0], datetime.now(skill.tz))
+                return {"ok": True}
             self.db.execute(
                 "UPDATE tasks SET done = ?, done_at = ? WHERE id = ?",
                 (int(body.done), utcnow() if body.done else None, task_id),
@@ -252,6 +291,16 @@ class TaskSkill(Skill):
         def delete(task_id: int) -> dict[str, bool]:
             self.db.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
             return {"ok": True}
+
+        @r.get("/briefing")
+        def briefing(force: bool = False) -> dict[str, Any]:
+            """Return today's briefing the first time it's asked for each day (or always with force=1)."""
+            now = datetime.now(skill.tz)
+            today = now.date().isoformat()
+            if not force and self.db.get_state("briefing_date") == today:
+                return {"text": None}
+            self.db.set_state("briefing_date", today)
+            return {"text": skill.briefing(now)}
 
         @r.get("/reminders/due")
         def due() -> list[dict[str, Any]]:

@@ -13,7 +13,7 @@ const prefs = {
 
 const SUGGESTIONS = {
   core: ["What can you do?"],
-  tasks: ["Remind me to call the bank in 10 minutes", "What's on my list?"],
+  tasks: ["Remind me every weekday at 8 to check my email", "What's on my list?"],
   notes: ["Save a note: gift ideas for mum", "What notes do I have?"],
   memory: ["Remember that I prefer short answers", "What do you know about me?"],
   documents: ["What do my documents say about…"],
@@ -55,7 +55,7 @@ function bubble(role, text, actions = []) {
   $("#empty")?.remove();
   const el = document.createElement("div");
   el.className = `msg ${role}`;
-  if (role === "assistant") el.innerHTML = md(text);
+  if (role === "assistant" || role === "briefing") el.innerHTML = md(text);
   else el.textContent = text;
   if (actions.length) {
     const row = document.createElement("div");
@@ -174,7 +174,7 @@ const PANELS = {
         <div class="item ${t.done ? "done" : ""}">
           <input type="checkbox" data-toggle="${t.id}" ${t.done ? "checked" : ""} aria-label="Done">
           <div class="body"><div class="text">${esc(t.text)}</div>
-            ${t.remind_at ? `<div class="meta">⏰ ${fmt(t.remind_at)}</div>` : ""}</div>
+            ${t.remind_at ? `<div class="meta">⏰ ${fmt(t.remind_at)}${t.repeat && !t.done ? ` · 🔁 ${esc(t.repeat)}` : ""}</div>` : ""}</div>
           <button class="x" data-del="/api/tasks/${t.id}" title="Delete">×</button>
         </div>`).join("");
     },
@@ -316,6 +316,13 @@ async function checkReminders() {
 
   buildTabs();
   if (skills.includes("tasks")) {
+    try {
+      const { text } = await api("/api/briefing");
+      if (text) {
+        bubble("briefing", text);
+        if (speakReplies) voice?.speak(text);
+      }
+    } catch { /* briefing is a nice-to-have */ }
     if ("Notification" in window && Notification.permission === "default") {
       document.addEventListener("click", () => Notification.requestPermission(), { once: true });
     }
