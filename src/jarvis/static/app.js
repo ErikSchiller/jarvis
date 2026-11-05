@@ -5,6 +5,12 @@ const side = $("#side"), tabs = $("#tabs"), panel = $("#panel");
 let skills = [];
 let activeTab = null;
 
+// ---------- small per-browser preferences (safe if storage is blocked) ----------
+const prefs = {
+  get(k, d) { try { return localStorage.getItem("jarvis." + k) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("jarvis." + k, v); } catch { /* private mode */ } },
+};
+
 const SUGGESTIONS = {
   core: ["What can you do?"],
   tasks: ["Remind me to call the bank in 10 minutes", "What's on my list?"],
@@ -50,12 +56,13 @@ function setThinking(on) {
 }
 
 // ---------- chat ----------
-async function sendMessage(text) {
+async function sendMessage(text, { spoken = false } = {}) {
   bubble("user", text);
   setThinking(true);
   try {
     const { reply, actions } = await api("/api/chat", { method: "POST", body: JSON.stringify({ message: text }) });
     bubble("assistant", reply, actions);
+    if (spoken || speakReplies) voice?.speak(reply);
     if (actions.length) refreshPanel();
   } catch (e) {
     bubble("error", e.message);
@@ -84,6 +91,53 @@ $("#clear").addEventListener("click", async () => {
   location.reload();
 });
 $("#toggle-side").addEventListener("click", () => side.classList.toggle("closed"));
+
+// ---------- voice ----------
+const V = window.JarvisVoice;
+const micBtn = $("#mic"), speakBtn = $("#speak-toggle"), langSel = $("#lang");
+let speakReplies = prefs.get("speak", "0") === "1";
+const voice = V ? V.createVoice({ lang: prefs.get("lang", V.pickLang(navigator.language)), onState: () => micBtn.classList.toggle("on", voice.listening) }) : null;
+
+function renderSpeakBtn() {
+  speakBtn.setAttribute("aria-pressed", String(speakReplies));
+  speakBtn.textContent = speakReplies ? "🔊 Voice on" : "🔈 Voice off";
+}
+
+if (voice) {
+  langSel.value = voice.lang;
+  langSel.onchange = () => { voice.lang = langSel.value; prefs.set("lang", voice.lang); };
+  if (voice.canSpeak) {
+    speakBtn.hidden = false;
+    renderSpeakBtn();
+    speakBtn.onclick = () => {
+      speakReplies = !speakReplies;
+      prefs.set("speak", speakReplies ? "1" : "0");
+      if (!speakReplies) voice.stopSpeaking();
+      renderSpeakBtn();
+    };
+  }
+  if (voice.canListen) {
+    micBtn.hidden = false;
+    langSel.hidden = false;
+    const toggleMic = () => {
+      if (voice.listening) return voice.stopListening();
+      input.value = "";
+      voice.listen(
+        (partial) => { input.value = partial; },
+        (final) => { input.value = ""; sendMessage(final, { spoken: true }); },
+        (err) => bubble("error", err === "not-allowed" ? "Microphone blocked — allow it in the browser's address bar." : `Voice error: ${err}`),
+      );
+    };
+    micBtn.onclick = toggleMic;
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "m") { e.preventDefault(); toggleMic(); }
+    });
+  } else {
+    micBtn.hidden = false;
+    micBtn.disabled = true;
+    micBtn.title = "Voice input needs Chrome, Edge or Safari";
+  }
+}
 
 // ---------- side panel ----------
 const PANELS = {
@@ -164,6 +218,7 @@ async function checkReminders() {
     const due = await api("/api/reminders/due");
     due.forEach((r) => {
       bubble("reminder", `⏰ Reminder: ${r.text}`);
+      if (speakReplies) voice?.speak(`Reminder: ${r.text}`);
       if ("Notification" in window && Notification.permission === "granted") new Notification("Jarvis", { body: r.text });
     });
     if (due.length) refreshPanel();

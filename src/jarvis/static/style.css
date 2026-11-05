@@ -60,6 +60,12 @@ button { font: inherit; cursor: pointer; }
 .composer textarea:focus { border-color: var(--accent); }
 .composer button { width: 46px; border: none; border-radius: var(--radius); background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; }
 .composer button:disabled { opacity: .5; cursor: default; }
+.composer .mic { background: var(--surface); color: var(--muted); border: 1px solid var(--line); }
+.composer .mic:hover { color: var(--text); border-color: var(--muted); }
+.composer .mic.on { background: var(--danger); color: #fff; border-color: var(--danger); animation: pulse 1.2s ease-in-out infinite; }
+.select { appearance: none; padding: 5px 10px; background: transparent; }
+#speak-toggle[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+.msg.speaking { outline: 2px solid color-mix(in srgb, var(--accent) 50%, transparent); }
 
 .side { width: 320px; border-left: 1px solid var(--line); background: var(--surface); display: flex; flex-direction: column; }
 .tabs { display: flex; gap: 4px; padding: 12px; border-bottom: 1px solid var(--line); }
