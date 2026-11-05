@@ -1,0 +1,27 @@
+id,use_case,requirement,input,partition,expected,test,actual,status
+BB-01,UC-06 Set a repeating reminder,FR-12,"daily, from Thu 5 Nov 2026 09:00",valid: daily,Fri 6 Nov 09:00,tests/test_recurring.py::test_daily_moves_one_day,Fri 6 Nov 09:00,Pass
+BB-02,UC-06 Set a repeating reminder,FR-12,"weekly, from Thu 5 Nov 09:00",valid: weekly,Thu 12 Nov 09:00,tests/test_recurring.py::test_weekly_moves_seven_days,Thu 12 Nov 09:00,Pass
+BB-03,UC-06 Set a repeating reminder,FR-12,"weekdays, from Thu 5 Nov",valid: weekdays mid-week,Fri 6 Nov 09:00,tests/test_recurring.py::test_weekdays_thursday_goes_to_friday,Fri 6 Nov 09:00,Pass
+BB-04,UC-06 Set a repeating reminder,FR-12,"weekdays, from Fri 6 Nov",boundary: last weekday of the week,Mon 9 Nov 09:00,tests/test_recurring.py::test_weekdays_friday_skips_weekend_to_monday,Mon 9 Nov 09:00,Pass
+BB-05,UC-06 Set a repeating reminder,FR-12,"weekdays, from Sat 7 Nov",boundary: just outside weekdays,Mon 9 Nov 09:00,tests/test_recurring.py::test_weekdays_saturday_goes_to_monday,Mon 9 Nov 09:00,Pass
+BB-06,UC-06 Set a repeating reminder,FR-12,"monthly, from 5 Nov",valid: monthly,5 Dec 09:00,tests/test_recurring.py::test_monthly_same_day_next_month,5 Dec 09:00,Pass
+BB-07,UC-06 Set a repeating reminder,FR-12,"monthly, from 31 Jan 2027",boundary: day 31 > days in next month,28 Feb 2027 09:00,tests/test_recurring.py::test_monthly_31st_clamps_to_end_of_february,28 Feb 2027 09:00,Pass
+BB-08,UC-06 Set a repeating reminder,FR-12,"monthly, from 31 Jan 2028",boundary: leap year,29 Feb 2028 09:00,tests/test_recurring.py::test_monthly_31st_in_leap_year_gives_29th,29 Feb 2028 09:00,Pass
+BB-09,UC-06 Set a repeating reminder,FR-12,"monthly, from 15 Dec 2026",boundary: year end,15 Jan 2027 09:00,tests/test_recurring.py::test_december_rolls_over_to_next_year,15 Jan 2027 09:00,Pass
+BB-10,UC-06 Set a repeating reminder,FR-12,"daily, from Sat 24 Oct 2026 09:00",boundary: clocks go back on 25 Oct,Sun 25 Oct 09:00 local (UTC+1),tests/test_recurring.py::test_daily_keeps_local_time_across_dst_change,Sun 25 Oct 09:00 local (UTC+1),Pass
+BB-11,UC-06 Set a repeating reminder,FR-12,"daily from 1 Nov, Jarvis off until 5 Nov 09:30",valid: catch-up after downtime,Fri 6 Nov 09:00,tests/test_recurring.py::test_catches_up_after_jarvis_was_off,Fri 6 Nov 09:00,Pass
+BB-12,UC-06 Set a repeating reminder,FR-12,"""yearly""",invalid: unknown rule,error: unknown repeat,tests/test_recurring.py::test_unknown_repeat_rejected[yearly],error: unknown repeat,Pass
+BB-13,UC-06 Set a repeating reminder,FR-12,""""" (empty)",invalid: empty rule,error: unknown repeat,tests/test_recurring.py::test_unknown_repeat_rejected[],error: unknown repeat,Pass
+BB-14,UC-07 See my day,FR-11,reminder Wed 4 Nov 10:00 (now Thu 5 Nov 08:30),valid: earlier day → overdue,listed under Overdue,tests/test_briefing.py::test_past_reminder_not_done_is_overdue,listed under Overdue,Pass
+BB-15,UC-07 See my day,FR-11,reminder 08:30 (= now),boundary: exactly now,listed under Today,tests/test_briefing.py::test_reminder_exactly_now_counts_as_today,listed under Today,Pass
+BB-16,UC-07 See my day,FR-11,reminder 08:29,boundary: one minute before now,listed under Overdue,tests/test_briefing.py::test_reminder_one_minute_ago_is_overdue,listed under Overdue,Pass
+BB-17,UC-07 See my day,FR-11,reminder 23:59,boundary: last minute of today,listed under Today,tests/test_briefing.py::test_last_minute_of_day_is_today,listed under Today,Pass
+BB-18,UC-07 See my day,FR-11,reminder Fri 6 Nov 00:00,boundary: first minute of tomorrow,not in Today; counted in 'more tasks',tests/test_briefing.py::test_midnight_tomorrow_is_not_today,not in Today; counted in 'more tasks',Pass
+BB-19,UC-07 See my day,FR-11,no tasks at all,valid: empty list,"""clean slate"" message",tests/test_briefing.py::test_empty_list_says_clean_slate,"""clean slate"" message",Pass
+BB-20,UC-08 Add a document,FR-13,QueueLess.pdf (2 pages),valid: PDF,"2 pages, page numbers 1 and 2 kept",tests/test_rag.py::test_extract_pdf_keeps_page_numbers,"2 pages, page numbers 1 and 2 kept",Pass
+BB-21,UC-08 Add a document,FR-13,notes.md,valid: Markdown,"1 part, no page number",tests/test_rag.py::test_extract_markdown_has_no_page_number,"1 part, no page number",Pass
+BB-22,UC-08 Add a document,FR-13,photo.png,invalid: unsupported type,error: unsupported file type,tests/test_rag.py::test_extract_rejects_bad_files[photo.png-x-unsupported],error: unsupported file type,Pass
+BB-23,UC-08 Add a document,FR-13,broken.pdf (not a real PDF),invalid: corrupt file,error: could not read the PDF,tests/test_rag.py::test_extract_rejects_bad_files[broken.pdf-%PDF-nope-could not read],error: could not read the PDF,Pass
+BB-24,UC-08 Add a document,FR-13,empty.txt (0 bytes),boundary: empty file,error: file is empty,tests/test_rag.py::test_extract_rejects_bad_files[empty.txt--empty],error: file is empty,Pass
+BB-25,UC-08 Add a document,FR-13,text file of exactly 20 MB,boundary: on the size limit,accepted,tests/test_rag.py::test_extract_accepts_exactly_20_mb,accepted,Pass
+BB-26,UC-08 Add a document,FR-13,text file of 20 MB + 1 byte,boundary: just over the limit,error: larger than 20 MB,tests/test_rag.py::test_extract_rejects_files_over_20_mb,error: larger than 20 MB,Pass

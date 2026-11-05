@@ -74,3 +74,16 @@ def test_task_endpoints(settings, db):
     c.delete("/api/tasks/1")
     assert c.get("/api/tasks").json() == []
     assert c.get("/api/reminders/due").json() == []
+
+
+def test_delete_task_by_chat(tasks):
+    """Found by coverage (Brick 7 §3): delete_task had no test."""
+    tasks.run("add_task", {"text": "Old idea"}, NOW)
+    assert tasks.run("delete_task", {"task_id": 1}, NOW) == "Deleted #1 Old idea"
+    assert tasks.run("list_tasks", {"include_done": True}, NOW) == "No tasks."
+
+
+@pytest.mark.parametrize("text", ["", "   "])
+def test_empty_task_text_rejected(tasks, text):
+    with pytest.raises(ValueError, match="empty"):
+        tasks.run("add_task", {"text": text}, NOW)

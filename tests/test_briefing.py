@@ -82,3 +82,12 @@ def test_briefing_endpoint_once_per_day(settings, db):
     assert c.get("/api/briefing").json()["text"].startswith("Good")
     assert c.get("/api/briefing").json()["text"] is None
     assert c.get("/api/briefing", params={"force": 1}).json()["text"]
+
+
+def test_missed_weekly_routine_is_not_shown_as_today(db):
+    """Regression test for DEF-04: a weekly routine last due Monday (Jarvis was closed) belongs to next Monday."""
+    t = TaskSkill(db, MAD)
+    t.run("add_task", {"text": "Weekly review", "remind_at": "2026-11-02T18:00:00", "repeat": "weekly"},
+          datetime(2026, 11, 1, 8, 0, tzinfo=MAD))
+    text = t.briefing(NOW)                      # Thursday 5 Nov — next review is Monday 9 Nov
+    assert section(text, "Today") == [] and "1 more task" in text

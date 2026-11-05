@@ -8,3 +8,6 @@ venv/
 .DS_Store
 *.pdf.tmp
 *.db
+.coverage
+coverage.json
+htmlcov/

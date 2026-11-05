@@ -240,9 +240,11 @@ class TaskSkill(Skill):
         today, overdue, other = [], [], 0
         for t in self.open_tasks():
             when = datetime.fromisoformat(t["remind_at"]).astimezone(self.tz) if t["remind_at"] else None
+            if when is not None and t["repeat"] and when < now:
+                when = next_occurrence(when, t["repeat"], now)   # missed routine → its next time (DEF-04)
             if when is None or when >= end_of_day:
                 other += 1
-            elif when >= now or t["repeat"]:
+            elif when >= now:
                 today.append((when, t))
             else:
                 overdue.append((when, t))

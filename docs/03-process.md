@@ -84,8 +84,8 @@ gantt
     section Increments
     Inc 1–3 chat, tasks, notes, memory     :i1, 2026-10-20, 1d
     Feedback round 1 (classmates)          :f1, 2026-10-21, 2026-11-02
-    Inc 4 day summary + recurring          :i4, 2026-11-03, 2026-11-16
-    Inc 5 from backlog (voice or online)   :i5, 2026-11-17, 2026-11-30
+    Inc 4–6 voice, documents (RAG), day summary + recurring :i4, 2026-11-03, 2026-11-16
+    Inc 7 from backlog (online access?)    :i7, 2026-11-17, 2026-11-30
     Feedback round 2                       :f2, 2026-11-24, 2026-12-07
 
     section Course
@@ -104,7 +104,7 @@ gantt
 |---|---|---|
 | Project management | Set up the GitHub board, product backlog and issue per brick; weekly backlog re-ordering | From Oct 20, every Monday |
 | Pre-development | Explore the concept and users (D2 Vision Board); decide to reuse Claude instead of building language understanding | Sep 22 – Oct 19 |
-| Development | Requirements, architecture and code of Increments 1–3 (chat, tasks & reminders, notes & memory) | Oct 20 (Inc 1–3), Nov 3 (Inc 4), Nov 17 (Inc 5) |
+| Development | Requirements, architecture and code of Increments 1–6 (chat, tasks & reminders, notes & memory, voice, documents, day summary) | Oct 20 (Inc 1–3), Nov 3–16 (Inc 4–6), Nov 17 (Inc 7) |
 | Post-development | Installation and use: user guide, `.env` set-up, running on a user's laptop; final release | Oct 20 (guide), Dec 20 (release) |
 | Integral (whole project) | Automated tests on every push (GitHub Actions), decision records, documentation, configuration management in Git | First day → last day |
 
@@ -145,3 +145,7 @@ Basic COCOMO asks **4.3 person-months** for a 1,755-line Jarvis and I have **0.3
 ### Scoping decision (first input of Brick 5)
 
 **Scope is frozen to Increments 1–4** (chat, tasks & reminders, notes & memory, then day summary + recurring reminders). **Voice and online deployment are postponed**: they enter a sprint only if Sprint 2 shows, from my measured pace, that there is time left before the finishing workshops.
+
+### Revision after Sprint 1 (Product Owner decision)
+
+The scoping decision above froze scope to Increments 1–4 and postponed voice. Sprint 1 went faster than the estimate (the gap sentence explains why: much of the code was AI-assisted), so the backlog was re-ordered: **voice (Inc 4), document search with sources (Inc 5) and the day summary + repeating reminders (Inc 6)** were built in Sprint 2. **Online deployment stays postponed.** The life-cycle map above shows the new order. This is the incremental model working as chosen in section 2: the plan changed at a sprint boundary, not in the middle of one.

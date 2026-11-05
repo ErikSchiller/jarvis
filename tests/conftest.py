@@ -67,5 +67,7 @@ def settings(tmp_path: Path) -> Settings:
 
 
 @pytest.fixture
-def db() -> Storage:
-    return Storage(":memory:")
+def db():
+    storage = Storage(":memory:")
+    yield storage
+    storage.conn.close()

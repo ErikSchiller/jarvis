@@ -108,6 +108,11 @@ def test_extract_rejects_bad_files(name, data, message):
         rag.extract_pages(name, data)
 
 
+def test_extract_accepts_exactly_20_mb():
+    pages = rag.extract_pages("big.txt", b"a " * (rag.MAX_FILE_BYTES // 2))
+    assert len(pages) == 1
+
+
 def test_extract_rejects_files_over_20_mb():
     with pytest.raises(ValueError, match="20 MB"):
         rag.extract_pages("big.txt", b"a" * (rag.MAX_FILE_BYTES + 1))

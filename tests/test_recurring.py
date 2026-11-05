@@ -118,3 +118,15 @@ def test_ticking_a_repeating_task_in_the_panel_keeps_it_open(settings, db):
     c.patch("/api/tasks/1", json={"done": True})
     row = c.get("/api/tasks").json()[0]
     assert row["done"] == 0 and row["remind_at"] == "2030-01-02T06:00:00+00:00"
+
+
+# ---------------------------------------------------------------- basis paths of next_occurrence (Brick 7 §5)
+def test_returns_start_when_it_is_already_after_the_given_time():   # P2: loop condition false at once
+    assert next_occurrence(at(2026, 11, 5), "daily", after=at(2026, 11, 4)) == at(2026, 11, 5)
+
+
+def test_catch_up_loop_stops_at_safety_limit(monkeypatch):           # P8: step limit reached
+    import jarvis.skills.tasks as tasks_module
+
+    monkeypatch.setattr(tasks_module, "MAX_STEPS", 3)
+    assert next_occurrence(at(2026, 11, 5), "daily", after=at(2030, 1, 1)) == at(2026, 11, 8)
