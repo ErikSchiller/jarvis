@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from ..storage import utcnow
+from ..storage import Storage, utcnow
 from .base import Skill, parse_local
 
 _ID = {"type": "integer", "description": "The task id, as shown in the task list."}
@@ -19,31 +19,38 @@ _WHEN = {
 }
 
 
-def next_occurrence(at, repeat, after=None):
-    if repeat not in ("daily", "weekdays", "weekly", "monthly"):
-        raise ValueError(f"unknown repeat '{repeat}'")
-    if after is None:
-        after = at
-    if repeat == "monthly":
-        k = 1
-        while True:
-            m = at.month - 1 + k
-            y = at.year + m // 12
-            m = m % 12 + 1
-            d = min(at.day, calendar.monthrange(y, m)[1])
-            nxt = at.replace(year=y, month=m, day=d)
-            if nxt > after:
-                return nxt
-            k += 1
-    nxt = at
-    while nxt <= after:
-        if repeat == "daily":
-            nxt = nxt + timedelta(days=1)
+REPEATS = ("daily", "weekdays", "weekly", "monthly")
+SATURDAY = 5          # datetime.weekday(): Monday = 0 … Sunday = 6
+MAX_STEPS = 50_000    # safety stop for the catch-up loop (~137 years of daily steps)
+
+
+def add_months(at: datetime, months: int) -> datetime:
+    """Same day `months` later, clamped to the last day of shorter months (31 Jan + 1 → 28/29 Feb)."""
+    index = at.month - 1 + months
+    year, month = at.year + index // 12, index % 12 + 1
+    day = min(at.day, calendar.monthrange(year, month)[1])
+    return at.replace(year=year, month=month, day=day)
+
+
+def next_occurrence(at: datetime, repeat: str, after: datetime | None = None) -> datetime:
+    """First time strictly after `after` (default: `at`) at which a reminder repeating from `at` fires.
+
+    Steps are done in local wall-clock time, so "every day at 9:00" stays at 9:00 across daylight-saving
+    changes. Monthly reminders are counted from the original date, so the 31st doesn't drift to the 28th.
+    """
+    if repeat not in REPEATS:
+        raise ValueError(f"unknown repeat '{repeat}' (use one of: {', '.join(REPEATS)})")
+    after = at if after is None else after
+    nxt, step = at, 0
+    while nxt <= after and step < MAX_STEPS:
+        step += 1
+        if repeat == "monthly":
+            nxt = add_months(at, step)
         elif repeat == "weekly":
-            nxt = nxt + timedelta(days=7)
+            nxt = nxt + timedelta(weeks=1)
         else:
             nxt = nxt + timedelta(days=1)
-            while nxt.weekday() >= 5:
+            while repeat == "weekdays" and nxt.weekday() >= SATURDAY:
                 nxt = nxt + timedelta(days=1)
     return nxt
 
@@ -110,7 +117,7 @@ class TaskSkill(Skill):
         },
     ]
 
-    def __init__(self, db, tz: tzinfo = ZoneInfo("Europe/Madrid")) -> None:
+    def __init__(self, db: Storage, tz: tzinfo = ZoneInfo("Europe/Madrid")) -> None:
         super().__init__(db)
         self.tz = tz
         db.add_column("tasks", "repeat", "TEXT")
@@ -137,12 +144,20 @@ class TaskSkill(Skill):
     def _line(self, t: dict[str, Any], now: datetime) -> str:
         mark = "x" if t["done"] else " "
         when = f" — reminder {self._local(t['remind_at'], now)}" if t["remind_at"] and not t["done"] else ""
+        when += f" (repeats {t['repeat']})" if t.get("repeat") and not t["done"] else ""
         return f"[{mark}] #{t['id']} {t['text']}{when}"
 
     def open_tasks(self) -> list[dict[str, Any]]:
         return self.db.query(
             "SELECT * FROM tasks WHERE done = 0 ORDER BY remind_at IS NULL, remind_at, id"
         )
+
+    def _reschedule(self, task: dict[str, Any], now: datetime) -> str:
+        """Move a repeating task to its next reminder time; returns the new time (UTC ISO)."""
+        current = datetime.fromisoformat(task["remind_at"]).astimezone(self.tz)
+        nxt = next_occurrence(current, task["repeat"], now).astimezone(timezone.utc).isoformat(timespec="seconds")
+        self.db.execute("UPDATE tasks SET remind_at = ?, reminded = 0 WHERE id = ?", (nxt, task["id"]))
+        return nxt
 
     # ---- tools -------------------------------------------------------
     def run(self, tool: str, args: dict[str, Any], now: datetime) -> str:
@@ -156,8 +171,8 @@ class TaskSkill(Skill):
             repeat = args.get("repeat") or None
             if repeat and not remind:
                 raise ValueError("a repeating reminder needs a time")
-            if repeat:
-                next_occurrence(datetime.fromisoformat(remind), repeat)
+            if repeat and repeat not in REPEATS:
+                raise ValueError(f"unknown repeat '{repeat}'")
             cur = self.db.execute(
                 "INSERT INTO tasks (text, remind_at, repeat, created_at) VALUES (?, ?, ?, ?)",
                 (text, remind, repeat, utcnow()),
@@ -173,10 +188,8 @@ class TaskSkill(Skill):
         if tool == "complete_task":
             t = self._get(args["task_id"])
             if t["repeat"] and t["remind_at"]:
-                nxt = next_occurrence(datetime.fromisoformat(t["remind_at"]).astimezone(self.tz), t["repeat"], now)
-                nxt_utc = nxt.astimezone(timezone.utc).isoformat(timespec="seconds")
-                self.db.execute("UPDATE tasks SET remind_at = ?, reminded = 0 WHERE id = ?", (nxt_utc, t["id"]))
-                return f"Done for now: #{t['id']} {t['text']} — next {self._local(nxt_utc, now)}"
+                nxt = self._reschedule(t, now)
+                return f"Done for now: #{t['id']} {t['text']} — next {self._local(nxt, now)}"
             self.db.execute("UPDATE tasks SET done = 1, done_at = ? WHERE id = ?", (utcnow(), t["id"]))
             return f"Done: #{t['id']} {t['text']}"
 
@@ -211,9 +224,7 @@ class TaskSkill(Skill):
         )
         for r in rows:
             if r["repeat"]:
-                nxt = next_occurrence(datetime.fromisoformat(r["remind_at"]).astimezone(self.tz), r["repeat"], now)
-                nxt_utc = nxt.astimezone(timezone.utc).isoformat(timespec="seconds")
-                self.db.execute("UPDATE tasks SET remind_at = ?, reminded = 0 WHERE id = ?", (nxt_utc, r["id"]))
+                self._reschedule(r, now)
             else:
                 self.db.execute("UPDATE tasks SET reminded = 1 WHERE id = ?", (r["id"],))
         return rows
