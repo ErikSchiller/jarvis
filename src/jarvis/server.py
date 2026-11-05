@@ -21,10 +21,12 @@ class ChatIn(BaseModel):
     message: str
 
 
-def create_app(settings: Settings | None = None, db: Storage | None = None, client: Any = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None, db: Storage | None = None, client: Any = None, embedder: Any = None
+) -> FastAPI:
     settings = settings or Settings.load()
     db = db or Storage(settings.db_path)
-    skills = build_skills(db)
+    skills = build_skills(db, settings, embedder)
     app = FastAPI(title="Jarvis")
     app.state.db = db
     app.state.skills = {s.name: s for s in skills}

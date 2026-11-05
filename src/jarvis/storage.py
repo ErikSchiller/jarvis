@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -26,21 +27,36 @@ class Storage:
         if str(path) != ":memory:":
             Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(str(path), check_same_thread=False)
+        self.lock = threading.RLock()  # web requests run in parallel threads; SQLite wants one at a time
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA foreign_keys = ON")
         self.apply_schema(CORE_SCHEMA)
 
     def apply_schema(self, sql: str) -> None:
-        self.conn.executescript(sql)
-        self.conn.commit()
+        with self.lock:
+            self.conn.executescript(sql)
+            self.conn.commit()
+
+    def add_column(self, table: str, column: str, definition: str) -> None:
+        """Tiny migration helper: add a column to an existing table if it isn't there yet."""
+        cols = {r["name"] for r in self.query(f"PRAGMA table_info({table})")}
+        if column not in cols:
+            self.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
 
     def execute(self, sql: str, params: tuple | dict = ()) -> sqlite3.Cursor:
-        cur = self.conn.execute(sql, params)
-        self.conn.commit()
-        return cur
+        with self.lock:
+            cur = self.conn.execute(sql, params)
+            self.conn.commit()
+            return cur
+
+    def executemany(self, sql: str, rows: list[tuple]) -> None:
+        with self.lock:
+            self.conn.executemany(sql, rows)
+            self.conn.commit()
 
     def query(self, sql: str, params: tuple | dict = ()) -> list[dict[str, Any]]:
-        return [dict(r) for r in self.conn.execute(sql, params).fetchall()]
+        with self.lock:
+            return [dict(r) for r in self.conn.execute(sql, params).fetchall()]
 
     # chat history -------------------------------------------------------
     def add_message(self, role: str, text: str) -> None:

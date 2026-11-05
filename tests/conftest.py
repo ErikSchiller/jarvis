@@ -62,6 +62,7 @@ def settings(tmp_path: Path) -> Settings:
     return Settings(
         api_key="test", model="claude-test", db_path=tmp_path / "j.db",
         timezone=ZoneInfo("Europe/Madrid"), user_name="Erik", host="127.0.0.1", port=8000,
+        embed_model=None,  # never download a model in tests
     )
 
 

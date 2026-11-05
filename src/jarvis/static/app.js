@@ -16,6 +16,7 @@ const SUGGESTIONS = {
   tasks: ["Remind me to call the bank in 10 minutes", "What's on my list?"],
   notes: ["Save a note: gift ideas for mum", "What notes do I have?"],
   memory: ["Remember that I prefer short answers", "What do you know about me?"],
+  documents: ["What do my documents say about…"],
 };
 
 // ---------- helpers ----------
@@ -28,11 +29,34 @@ async function api(path, opts = {}) {
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = (iso) => iso ? new Date(iso).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : "";
 
+// Minimal, safe markdown: escape everything first, then add a few formats back.
+function md(text) {
+  const lines = esc(text).split("\n");
+  const out = [];
+  let list = null;
+  for (const raw of lines) {
+    let line = raw
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>")
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+      .replace(/\(([^()]+?\.(?:pdf|md|txt)(?:, p\. \d+)?)\)/gi, '<span class="cite">$1</span>');
+    const item = line.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)$/);
+    const head = line.match(/^#{1,4}\s+(.*)$/);
+    if (item) { if (!list) { list = []; } list.push(`<li>${item[1]}</li>`); continue; }
+    if (list) { out.push(`<ul>${list.join("")}</ul>`); list = null; }
+    out.push(head ? `<strong>${head[1]}</strong>` : line);
+  }
+  if (list) out.push(`<ul>${list.join("")}</ul>`);
+  return out.join("<br>").replace(/<br>(<ul>)/g, "$1").replace(/(<\/ul>)<br>/g, "$1");
+}
+
 function bubble(role, text, actions = []) {
   $("#empty")?.remove();
   const el = document.createElement("div");
   el.className = `msg ${role}`;
-  el.textContent = text;
+  if (role === "assistant") el.innerHTML = md(text);
+  else el.textContent = text;
   if (actions.length) {
     const row = document.createElement("div");
     row.className = "actions";
@@ -178,7 +202,45 @@ const PANELS = {
           <button class="x" data-del="/api/memories/${m.id}" title="Forget">×</button></div>`).join("");
     },
   },
+  documents: {
+    label: "Docs",
+    async render() {
+      const [items, st] = await Promise.all([api("/api/documents"), api("/api/documents/status")]);
+      const sem = st.semantic.startsWith("ready") ? "Semantic + keyword search"
+        : st.semantic.startsWith("loading") ? "Loading search model… (first time downloads ~220 MB)"
+        : "Keyword search only";
+      const list = items.length ? items.map((d) => `
+        <div class="item"><div class="body">
+          <div class="note-title">📄 ${esc(d.name)}</div>
+          <div class="meta">${d.kind === "pdf" ? `${d.pages} page${d.pages === 1 ? "" : "s"} · ` : ""}${d.chunks} chunks${d.embedded < d.chunks ? " · indexing…" : ""}</div></div>
+          <button class="x" data-del="/api/documents/${d.id}" title="Remove">×</button>
+        </div>`).join("") : `<p class="none">No documents yet.<br>Add PDFs or notes and ask Jarvis about them.</p>`;
+      return `
+        <label class="upload"><input type="file" id="doc-file" accept=".pdf,.md,.txt" multiple hidden>
+          <span>＋ Add PDF, .md or .txt</span><small>or drop files on the chat</small></label>
+        <div class="meta center">${sem}</div>${list}`;
+    },
+  },
 };
+
+async function uploadFiles(files) {
+  for (const f of files) {
+    const note = bubble("reminder", `📄 Adding ${f.name}…`);
+    const body = new FormData();
+    body.append("file", f);
+    try {
+      const res = await fetch("/api/documents", { method: "POST", body });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || res.statusText);
+      note.textContent = `📄 ${data.name} added — ${data.chunks} chunks. Ask me anything about it.`;
+    } catch (e) {
+      note.className = "msg error";
+      note.textContent = `Couldn't add ${f.name}: ${e.message}`;
+    }
+  }
+  if (activeTab !== "documents") [...tabs.children].find((b) => b.textContent === "Docs")?.click();
+  else refreshPanel();
+}
 
 async function refreshPanel() {
   if (!activeTab) return;
@@ -206,11 +268,20 @@ panel.addEventListener("click", async (e) => {
 });
 panel.addEventListener("change", async (e) => {
   const t = e.target;
+  if (t.id === "doc-file" && t.files.length) { uploadFiles([...t.files]); return; }
   if (t.dataset.toggle) {
     await api(`/api/tasks/${t.dataset.toggle}`, { method: "PATCH", body: JSON.stringify({ done: t.checked }) });
     refreshPanel();
   }
 });
+
+["dragover", "drop"].forEach((ev) => document.addEventListener(ev, (e) => {
+  if (!skills.includes("documents") || !e.dataTransfer?.types.includes("Files")) return;
+  e.preventDefault();
+  document.body.classList.toggle("dropping", ev === "dragover");
+  if (ev === "drop") uploadFiles([...e.dataTransfer.files]);
+}));
+document.addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("dropping"); });
 
 // ---------- reminders ----------
 async function checkReminders() {

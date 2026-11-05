@@ -49,4 +49,4 @@ def test_claude_remembers_end_to_end(settings, db):
     c = TestClient(create_app(settings, db, client=client))
     assert c.post("/api/chat", json={"message": "remember my dog is Max"}).json()["reply"] == "Got it."
     assert c.get("/api/memories").json()[0]["fact"] == "Has a dog called Max"
-    assert set(c.get("/api/health").json()["skills"]) == {"tasks", "notes", "memory"}
+    assert set(c.get("/api/health").json()["skills"]) >= {"tasks", "notes", "memory"}

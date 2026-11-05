@@ -19,6 +19,10 @@ def _load_dotenv(path: Path) -> None:
         os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
 
 
+# Small multilingual model (English + Spanish + 48 more), ~220 MB, runs on CPU.
+DEFAULT_EMBED_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+
+
 @dataclass(frozen=True)
 class Settings:
     api_key: str | None
@@ -28,6 +32,7 @@ class Settings:
     user_name: str
     host: str
     port: int
+    embed_model: str | None = DEFAULT_EMBED_MODEL  # None = keyword search only
 
     @classmethod
     def load(cls) -> "Settings":
@@ -40,4 +45,7 @@ class Settings:
             user_name=os.getenv("JARVIS_USER_NAME", "there"),
             host=os.getenv("JARVIS_HOST", "127.0.0.1"),
             port=int(os.getenv("JARVIS_PORT", "8000")),
+            embed_model=None
+            if os.getenv("JARVIS_EMBEDDINGS", "on").lower() in {"off", "0", "false", "no"}
+            else os.getenv("JARVIS_EMBED_MODEL", DEFAULT_EMBED_MODEL),
         )
