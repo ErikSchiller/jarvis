@@ -86,6 +86,10 @@ button { font: inherit; cursor: pointer; }
 @media (max-width: 820px) {
   .side { position: fixed; inset: 0 0 0 auto; width: min(340px, 90vw); z-index: 5; box-shadow: -10px 0 30px #0008; }
   .side-toggle { display: inline-block; }
+  .status { display: none; }
+  #speak-toggle .label { display: none; }
+  .top-actions { gap: 6px; }
+  .ghost { padding: 5px 10px; }
   .side.closed { display: none; }
   .top, .log, .composer { padding-left: 16px; padding-right: 16px; }
 }

@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.6.0] — Increment 6: day summary and routines
+- Daily briefing the first time Jarvis opens each day (today / overdue / rest)
+- Repeating reminders: daily, weekdays, weekly, monthly — DST-safe, month-end clamping (built with TDD)
+- Fixed DEF-02 (ticking a routine early) and DEF-04 (missed weekly routine shown as today)
+- Brick 7 testing: coverage, black-box sheet + runner, V(G) tool, defect issues
+
+## [0.5.0] — Increment 5: documents (RAG)
+- Upload PDF / .md / .txt; chunking with overlap; local multilingual embeddings (fastembed)
+- Hybrid search (SQLite FTS5 + cosine) fused with RRF; answers cite file and page
+- Docs tab, drag-and-drop upload, safe Markdown in replies
+- Fixed DEF-01 (keyword search missed word variants)
+
+## [0.4.0] — Increment 4: voice
+- Talk to Jarvis (mic button, Ctrl + M) and hear replies; EN/ES; browser Web Speech API
+
 ## [0.3.0] — Increment 3: notes and memory
 - Notes: save, append, search, read, delete — by chat and in the side panel
 - Memory: Jarvis remembers facts about the user in every conversation; view and delete in the panel

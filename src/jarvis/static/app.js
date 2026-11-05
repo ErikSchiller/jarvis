@@ -124,7 +124,8 @@ const voice = V ? V.createVoice({ lang: prefs.get("lang", V.pickLang(navigator.l
 
 function renderSpeakBtn() {
   speakBtn.setAttribute("aria-pressed", String(speakReplies));
-  speakBtn.textContent = speakReplies ? "🔊 Voice on" : "🔈 Voice off";
+  speakBtn.innerHTML = speakReplies ? '🔊<span class="label"> Voice on</span>' : '🔈<span class="label"> Voice off</span>';
+  speakBtn.title = speakReplies ? "Reading replies aloud — click to stop" : "Read replies aloud";
 }
 
 if (voice) {
