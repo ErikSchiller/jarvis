@@ -8,7 +8,7 @@
 pytest --cov=jarvis --cov-branch --cov-report=term-missing
 ```
 
-That runs the 104 pytest tests — one of which, `tests/test_js.py`, runs the 8 JavaScript tests of the voice helpers (if Node.js is installed). GitHub Actions runs the same on Windows, macOS and Linux on every push.
+That runs the 105 pytest tests — one of which, `tests/test_js.py`, runs the 8 JavaScript tests of the voice helpers (if Node.js is installed). GitHub Actions runs the same on Windows, macOS and Linux on every push.
 
 ## 0. Tools and techniques
 
@@ -49,7 +49,7 @@ That runs the 104 pytest tests — one of which, `tests/test_js.py`, runs the 8 
 
 ## 2. Unit tests
 
-104 pytest tests (one runs the 8 JavaScript tests); all pass. The twelve below are the core ones for this brick — each named after its behaviour and traced to a functional requirement.
+105 pytest tests (one runs the 8 JavaScript tests); all pass. The twelve below are the core ones for this brick — each named after its behaviour and traced to a functional requirement.
 
 | ID | Test (file::name) | Checks | FR |
 |---|---|---|---|
@@ -75,8 +75,8 @@ Measured with `pytest --cov=jarvis --cov-branch` (coverage.py).
 
 | Measure | Covered | Total | % |
 |---|---|---|---|
-| **Statement coverage** | 844 | 952 | **88.7 %** |
-| **Branch coverage** | 227 | 280 | **81.1 %** |
+| **Statement coverage** | 848 | 956 | **88.7 %** |
+| **Branch coverage** | 231 | 284 | **81.3 %** |
 
 | File | Statements | Branches | Not covered, and why |
 |---|---|---|---|
@@ -251,13 +251,14 @@ P4 and P5 had no test when I drew the graph; both tests were written then.
 | DEF-03 | #17 | `set_reminder` accepts a time in the past | low | medium | code review | **Open** — next sprint |
 | DEF-04 | #18 | Briefing shows a missed weekly routine under Today | low | high | code review → test | Fixed + regression test |
 | DEF-05 | #24 | Tool calls rejected by the real Claude API (extra fields sent back) | **high** | high | code review before first real-key run | Fixed + regression test with real SDK types |
+| DEF-06 | #25 | A weekday routine created at the weekend fires that weekend | low | high | system test (demo data) | Fixed + regression test |
 
 DEF-05 is the most instructive: every test passed because the fake Claude returned simpler objects than the real SDK — a test double that doesn't match the real thing hides defects. The regression test now uses the SDK's own classes.
 
 Severity is how bad the effect is; priority is how soon it's fixed. DEF-04 is low severity (nothing is lost) but high priority, because the briefing is the first thing a user sees every day.
 
-**Defect density** = defects ÷ KLOC = 5 ÷ 1.897 = **2.6 defects per thousand lines**
-(1,897 non-blank lines of product code: 1,339 Python + 558 HTML/CSS/JS, counted with `grep -cv '^\s*$'`; tests and tools not counted).
+**Defect density** = defects ÷ KLOC = 6 ÷ 1.901 = **3.2 defects per thousand lines**
+(1,901 non-blank lines of product code: 1,343 Python + 558 HTML/CSS/JS, counted with `grep -cv '^\s*$'`; tests and tools not counted).
 
 ## 7. Traceability
 
@@ -283,11 +284,11 @@ Every implemented functional requirement has at least one test. The full matrix,
 
 | Number | Value |
 |---|---|
-| Tests passing / total | **104 / 104** pytest (incl. the JS runner) · **8 / 8** JavaScript |
+| Tests passing / total | **105 / 105** pytest (incl. the JS runner) · **8 / 8** JavaScript |
 | Black-box cases passing / total | **26 / 26** (3 use cases) |
-| Statement coverage | **88.7 %** (844 / 952) |
-| Branch coverage | **81.1 %** (227 / 280) |
+| Statement coverage | **88.7 %** (848 / 956) |
+| Branch coverage | **81.3 %** (231 / 284) |
 | V(G) of `next_occurrence` | **9** (three ways + tool) |
-| Defects recorded | **5** (4 fixed with regression tests, 1 open) |
-| Product code size | **1,897** non-blank lines (1.897 KLOC) |
-| Defect density | **2.6 defects / KLOC** |
+| Defects recorded | **6** (5 fixed with regression tests, 1 open) |
+| Product code size | **1,901** non-blank lines (1.901 KLOC) |
+| Defect density | **3.2 defects / KLOC** |

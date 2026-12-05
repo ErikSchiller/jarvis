@@ -176,6 +176,10 @@ class TaskSkill(Skill):
                 raise ValueError("a repeating reminder needs a time")
             if repeat and repeat not in REPEATS:
                 raise ValueError(f"unknown repeat '{repeat}'")
+            if repeat == "weekdays":
+                first = datetime.fromisoformat(remind).astimezone(self.tz)
+                if first.weekday() >= SATURDAY:   # first time on a weekend → Monday (DEF-06)
+                    remind = next_occurrence(first, "weekdays").astimezone(timezone.utc).isoformat(timespec="seconds")
             cur = self.db.execute(
                 "INSERT INTO tasks (text, remind_at, repeat, created_at) VALUES (?, ?, ?, ?)",
                 (text, remind, repeat, utcnow()),

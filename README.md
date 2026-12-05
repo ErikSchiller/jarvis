@@ -75,7 +75,7 @@ Work is tracked on the **[Jarvis board](https://github.com/users/ErikSchiller/pr
 pytest --cov=jarvis --cov-branch
 ```
 
-One command runs all 104 tests (including the JavaScript ones). They use a fake Claude and a fake embedding model, so they're free, fast and work offline without an API key. Current coverage: 88.7 % of statements, 81.1 % of branches — details in [Brick 7](docs/07-testing.md).
+One command runs all 105 tests (including the JavaScript ones). They use a fake Claude and a fake embedding model, so they're free, fast and work offline without an API key. Current coverage: 88.7 % of statements, 81.3 % of branches — details in [Brick 7](docs/07-testing.md).
 
 ## AI use
 

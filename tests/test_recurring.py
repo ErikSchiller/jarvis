@@ -130,3 +130,9 @@ def test_catch_up_loop_stops_at_safety_limit(monkeypatch):           # P8: step 
 
     monkeypatch.setattr(tasks_module, "MAX_STEPS", 3)
     assert next_occurrence(at(2026, 11, 5), "daily", after=at(2030, 1, 1)) == at(2026, 11, 8)
+
+
+def test_weekday_routine_created_on_saturday_starts_monday(tasks):
+    """Regression test for DEF-06: a weekdays routine whose first time is on a weekend must not fire that weekend."""
+    tasks.run("add_task", {"text": "Gym", "remind_at": "2026-12-05T18:00:00", "repeat": "weekdays"}, at(2026, 12, 5, 11))
+    assert datetime.fromisoformat(tasks.open_tasks()[0]["remind_at"]) == at(2026, 12, 7, 18)
