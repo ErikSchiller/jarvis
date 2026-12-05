@@ -38,6 +38,16 @@ def normalise(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+def to_param(block: Any) -> dict[str, Any] | None:
+    """Turn a response block back into the exact shape the API accepts as input.
+    The SDK's model_dump() adds extra fields (e.g. caller=None) that the API rejects (DEF-05)."""
+    if block.type == "text":
+        return {"type": "text", "text": block.text}
+    if block.type == "tool_use":
+        return {"type": "tool_use", "id": block.id, "name": block.name, "input": block.input or {}}
+    return None
+
+
 class LLMClient(Protocol):
     """The part of anthropic.Anthropic we use — lets tests plug in a fake."""
 
@@ -111,7 +121,7 @@ class Brain:
             if response.stop_reason != "tool_use" or not tool_calls:
                 break
 
-            messages.append({"role": "assistant", "content": [b.model_dump() for b in response.content]})
+            messages.append({"role": "assistant", "content": [to_param(b) for b in response.content if to_param(b)]})
             results = []
             for call in tool_calls:
                 output = self.run_tool(call.name, call.input or {}, now)

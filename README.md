@@ -22,20 +22,15 @@ The brain is **Claude** (Anthropic's AI model). Everything else — your tasks, 
 
 ## Try it in 3 minutes
 
-You need **Python 3.11+** and a **Claude API key** (create one at [console.anthropic.com](https://console.anthropic.com) → API Keys).
+You need **Python 3.11+** ([python.org](https://www.python.org/downloads/) — on Windows tick *Add python.exe to PATH*) and a **Claude API key** ([console.anthropic.com](https://console.anthropic.com/settings/keys) → Create Key).
 
-```bash
-git clone https://github.com/ErikSchiller/jarvis.git
-cd jarvis
-python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"
-cp .env.example .env               # Windows: copy .env.example .env
-# open .env and paste your key after ANTHROPIC_API_KEY=
-python -m jarvis
-```
+**Windows:** download the repo (green **Code** button → **Download ZIP**, then extract it), and double-click
+1. **`install-windows.bat`** — installs everything, asks for your name and API key, and checks the key works;
+2. **`start-jarvis.bat`** — starts Jarvis and opens it in your browser.
 
-Open **http://127.0.0.1:8000** and start talking. Full walkthrough with screenshots: **[User guide](docs/user-guide.md)**.
+**macOS / Linux:** `./install.sh`, then `./start.sh`.
+
+Prefer the terminal? `pip install -e ".[dev]"`, `python -m jarvis.setup_wizard`, `python -m jarvis`. Full walkthrough with screenshots: **[User guide](docs/user-guide.md)**.
 
 ## How this repo is organised
 

@@ -59,3 +59,21 @@ def test_missing_key_is_clear(settings, db):
     import dataclasses, pytest
     with pytest.raises(RuntimeError, match="ANTHROPIC_API_KEY"):
         Brain(dataclasses.replace(settings, api_key=None), db, [])
+
+
+def test_assistant_turn_sent_back_has_only_api_fields(settings, db):
+    """Regression test for DEF-05: real SDK blocks carry extra None fields the API refuses."""
+    from anthropic.types import Message, TextBlock, ToolUseBlock, Usage
+
+    real = Message(
+        id="m1", type="message", role="assistant", model="x", stop_reason="tool_use", stop_sequence=None,
+        usage=Usage(input_tokens=1, output_tokens=1),
+        content=[TextBlock(type="text", text="On it."), ToolUseBlock(type="tool_use", id="t1", name="echo", input={"x": 1})],
+    )
+    client = FakeClient(real, text("Done."))
+    Brain(settings, db, [Echo(db)], client=client).reply("echo 1")
+    assistant = client.messages.calls[1]["messages"][-2]["content"]
+    assert assistant == [
+        {"type": "text", "text": "On it."},
+        {"type": "tool_use", "id": "t1", "name": "echo", "input": {"x": 1}},
+    ]

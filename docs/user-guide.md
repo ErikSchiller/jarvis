@@ -14,52 +14,25 @@ Keep your API key secret — it's like a password linked to your billing.
 
 ## 2. Install
 
-Open a terminal (macOS: Terminal · Windows: PowerShell) and run:
+**Windows (easiest)**
 
-```bash
-git clone https://github.com/ErikSchiller/jarvis.git
-cd jarvis
-python -m venv .venv
-```
+1. On the GitHub page, click the green **Code** button → **Download ZIP**, and extract it (right-click → *Extract All*). Or `git clone https://github.com/ErikSchiller/jarvis.git`.
+2. Open the folder and double-click **`install-windows.bat`**.
+   - If Windows says *"Windows protected your PC"*, click **More info → Run anyway** (it's the script from this repo).
+   - If Python is missing, the script opens the download page: install it, tick **Add python.exe to PATH**, and run the script again.
+3. The script installs everything (a few minutes the first time), then asks for:
+   - **your first name** — Jarvis will call you that;
+   - **your API key** — paste it with a right-click. The script checks it with Anthropic and tells you if it's wrong.
 
-Activate the environment (you do this every time you open a new terminal):
+**macOS / Linux:** in a terminal in the folder, run `./install.sh`.
 
-```bash
-source .venv/bin/activate      # macOS / Linux
-.venv\Scripts\activate         # Windows
-```
+## 3. Your API key
 
-Install Jarvis:
-
-```bash
-pip install -e ".[dev]"
-```
-
-## 3. Add your key
-
-Make your settings file from the example:
-
-```bash
-cp .env.example .env           # macOS / Linux
-copy .env.example .env         # Windows
-```
-
-Open `.env` in any text editor and fill it in:
-
-```
-ANTHROPIC_API_KEY=sk-ant-your-key-here
-JARVIS_USER_NAME=Erik
-```
-
-`.env` is ignored by Git, so your key never ends up on GitHub.
+The installer saves your key in a file called `.env` in the Jarvis folder. `.env` is ignored by Git, so your key never ends up on GitHub. To change the key later, run the installer again or edit `.env` with any text editor.
 
 ## 4. Start Jarvis
 
-```bash
-python -m jarvis
-```
-
-You'll see `Jarvis is running at http://127.0.0.1:8000`. Open that address in your browser. To stop Jarvis, press `Ctrl + C` in the terminal.
+Double-click **`start-jarvis.bat`** (macOS/Linux: `./start.sh`). A black window opens and your browser shows Jarvis at **http://127.0.0.1:8000**. Keep the black window open while you use Jarvis; close it to stop.
 
 The first time you click on the page, your browser asks whether Jarvis may show notifications — say **Allow**, otherwise reminders only appear inside the chat.
 
@@ -160,6 +133,7 @@ All optional, in `.env`:
 | `JARVIS_TIMEZONE` | `Europe/Madrid` | Your timezone, for reminders |
 | `JARVIS_DB` | `~/.jarvis/jarvis.db` | Where your data lives |
 | `JARVIS_PORT` | `8000` | Port of the web page |
+| `JARVIS_OPEN_BROWSER` | `on` | `off` = don't open the browser automatically |
 | `JARVIS_EMBEDDINGS` | `on` | `off` = documents use word search only (no model download) |
 | `JARVIS_EMBED_MODEL` | `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` | Meaning-search model ([supported models](https://qdrant.github.io/fastembed/examples/Supported_Models/)) |
 
@@ -167,7 +141,9 @@ All optional, in `.env`:
 
 | You see | Do this |
 |---|---|
-| "No API key — see README" at the top | `.env` is missing or the key line is empty. Check step 3 and restart Jarvis. |
+| "No API key — see README" at the top | Run `install-windows.bat` again and paste your key, then restart Jarvis. |
+| "Windows protected your PC" | Click **More info → Run anyway**. |
+| The black window closes straight away | Run `install-windows.bat` first; if it still closes, open the folder, type `cmd` in the address bar, and run `start-jarvis.bat` there to read the error. |
 | "Claude API error: … authentication" | The key is wrong or was deleted. Create a new one in the console. |
 | "Claude API error: … credit" | Add credit in console.anthropic.com → Billing. |
 | `python: command not found` | Use `python3` instead, or reinstall Python with "Add to PATH". |
